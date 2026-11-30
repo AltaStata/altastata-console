@@ -353,6 +353,8 @@ export async function uploadBrowserFile(
   const cloudPath = toCloudPath(targetPath);
   let uploadId = "";
   try {
+    // Bootstrap retry is safe only before an upload session is bound to sess-*.
+    // Mid-upload retries that re-LoginV2 mint a new session and break ownership.
     const begin = await withBootstrapRetry(() => grpcUnary(
       "altastata.v1.FileOpsService/BeginUpload",
       "BeginUploadRequest",
@@ -371,26 +373,33 @@ export async function uploadBrowserFile(
     while (offset < totalBytes) {
       const end = Math.min(offset + chunkSize, totalBytes);
       const chunk = new Uint8Array(await file.slice(offset, end).arrayBuffer());
-      await withBootstrapRetry(() => grpcUnary(
+      const chunkResp = await grpcUnary(
         "altastata.v1.FileOpsService/UploadChunk",
         "UploadChunkRequest",
         { uploadId, offset, data: chunk },
         "UploadChunkResponse",
         true,
         UPLOAD_REQUEST_TIMEOUT_MS,
-      ));
-      offset = end;
+      );
+      const bytesReceived = typeof chunkResp.bytesReceived === "number"
+        ? chunkResp.bytesReceived
+        : Number(chunkResp.bytesReceived);
+      if (Number.isFinite(bytesReceived) && bytesReceived > offset) {
+        offset = bytesReceived;
+      } else {
+        offset = end;
+      }
       onProgress?.(offset, totalBytes);
     }
 
-    const complete = await withBootstrapRetry(() => grpcUnary(
+    const complete = await grpcUnary(
       "altastata.v1.FileOpsService/CompleteUpload",
       "CompleteUploadRequest",
       { uploadId },
       "CompleteUploadResponse",
       true,
       UPLOAD_REQUEST_TIMEOUT_MS,
-    ));
+    );
     const status = complete.status as { error?: string } | undefined;
     if (status?.error) {
       throw new Error(status.error);

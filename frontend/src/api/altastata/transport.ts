@@ -8,7 +8,8 @@ import { authSession } from "./session";
 export const REQUEST_TIMEOUT_MS = 15_000;
 /** CreateFile waits on encrypted cloud I/O; under bulk folder upload (×4 concurrency) 15s is too short. */
 export const UPLOAD_REQUEST_TIMEOUT_MS = 120_000;
-export const STREAM_UPLOAD_THRESHOLD_BYTES = 8 * 1024 * 1024;
+/** Above this size use BeginUpload/UploadChunk (under the 64 MiB gRPC message cap). */
+export const STREAM_UPLOAD_THRESHOLD_BYTES = 32 * 1024 * 1024;
 export const STREAM_UPLOAD_CHUNK_FALLBACK_BYTES = 8 * 1024 * 1024;
 /** Delete with includingSubdirectories walks encrypted metadata; large trees need minutes, not seconds. */
 export const DELETE_REQUEST_TIMEOUT_MS = 300_000;

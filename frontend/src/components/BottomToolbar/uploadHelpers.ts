@@ -1,3 +1,4 @@
+import { STREAM_UPLOAD_THRESHOLD_BYTES } from "@/api/altastata/transport";
 import {
   FOLDER_UPLOAD_CONCURRENCY_DEFAULT,
   FOLDER_UPLOAD_CONCURRENCY_MAX_SMALL_FILES,
@@ -5,9 +6,13 @@ import {
 
 export function chooseFolderUploadConcurrency(files: File[]): number {
   if (files.length === 0) return FOLDER_UPLOAD_CONCURRENCY_DEFAULT;
+  const maxSize = files.reduce((m, f) => Math.max(m, f.size || 0), 0);
+  // Chunked uploads hold an open cloud stream per file — serialize large ones.
+  if (maxSize > STREAM_UPLOAD_THRESHOLD_BYTES) {
+    return 1;
+  }
   // Small-file bursts (hundreds/thousands) are dominated by per-file RPC and
   // metadata latency, so higher parallelism improves throughput significantly.
-  const maxSize = files.reduce((m, f) => Math.max(m, f.size || 0), 0);
   const hw = (typeof navigator !== "undefined" && navigator.hardwareConcurrency)
     ? navigator.hardwareConcurrency
     : 8;
