@@ -9,13 +9,14 @@ vi.mock("./transport", async () => {
   const actual = await vi.importActual<typeof import("./transport")>("./transport");
   return {
     ...actual,
-    grpcUnary: (...args: unknown[]) => grpcUnary(...args),
+    grpcUnary: (...args: unknown[]) => grpcUnary(...(args as Parameters<typeof grpcUnary>)),
   };
 });
 
 vi.mock("./auth", () => ({
   authHint: (error: unknown) => (error instanceof Error ? error : new Error(String(error))),
-  maybeBootstrap: (...args: unknown[]) => maybeBootstrap(...args),
+  maybeBootstrap: (...args: unknown[]) =>
+    maybeBootstrap(...(args as Parameters<typeof maybeBootstrap>)),
   withBootstrapRetry: <T>(fn: () => Promise<T>) => withBootstrapRetry(fn),
   getAccount: vi.fn(),
 }));
